@@ -3,6 +3,7 @@
 // voor zoekmachines in de pagina zet (schema.org/Recipe). Geen opslag.
 // Is het recept niet in het Nederlands, dan worden Amerikaanse maten en °F eerst zonder AI
 // omgerekend en daarna de tekst vertaald met het vertaalmodel van Workers AI (binding "AI").
+// POST /foto: één tot drie foto's van een recept worden gelezen met een beeldmodel van Workers AI.
 
 const ALLOWED_ORIGINS = ["https://mellenbroek.github.io"];
 const MAX_BYTES = 3_000_000;
@@ -12,7 +13,9 @@ export default {
     const origin = request.headers.get("Origin") || "";
     const cors = {
       "Access-Control-Allow-Origin": ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0],
-      "Access-Control-Allow-Methods": "GET, OPTIONS",
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type",
+      "Access-Control-Max-Age": "86400",
       "Vary": "Origin",
     };
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
@@ -20,6 +23,7 @@ export default {
       new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
 
     if (!ALLOWED_ORIGINS.includes(origin)) return reply(403, { error: "niet-toegestaan" });
+    if (request.method === "POST" && new URL(request.url).pathname === "/foto") return photoRecipe(request, env, reply);
     if (request.method !== "GET") return reply(405, { error: "alleen-get" });
 
     const target = new URL(request.url).searchParams.get("url") || "";
@@ -336,3 +340,71 @@ async function translateM2M(r, src, ai) {
   delete r._ing;
 }
 function lowerFirst(s) { return s && /^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s; }
+
+/* ---------- recept van een foto ---------- */
+const VISION = { scout: "@cf/meta/llama-4-scout-17b-16e-instruct", gemma4: "@cf/google/gemma-4-26b-a4b-it" };
+const PHOTO_PROMPT = `Je krijgt een of meer foto's van één recept, bijvoorbeeld uit een kookboek, tijdschrift of handgeschreven.
+Lees het recept en antwoord uitsluitend met JSON in precies deze vorm:
+{"name": "...", "serves": 4, "minutes": 30, "ingredients": ["..."], "steps": ["..."], "notes": "..."}
+Regels:
+- Schrijf alles in het Nederlands. Staat het recept in een andere taal, vertaal het dan naar natuurlijk Nederlands.
+- Eén ingrediënt per regel, hoeveelheid en eenheid vooraan, zoals "400 g gehakt", "2 uien" of "1 el olijfolie". Gebruik g, kg, ml, l, el en tl.
+- Reken Amerikaanse maten om: cups, oz en lb naar g of ml, °F naar °C.
+- steps: de bereidingsstappen in volgorde, zonder nummers ervoor.
+- serves en minutes alleen als ze op de foto staan, anders null. notes: korte tips uit het recept, of "".
+- Neem alleen over wat op de foto staat en verzin niets. Laat weg wat je niet kunt lezen.
+- Staat er geen recept op de foto, antwoord dan {"error": "geen-recept"}.`;
+
+async function photoRecipe(request, env, reply) {
+  if (!env || !env.AI) return reply(503, { error: "ai-mislukt" });
+  const len = +(request.headers.get("Content-Length") || 0);
+  if (len > 15_000_000) return reply(413, { error: "te-groot" });
+  let body;
+  try { body = await request.json(); } catch { return reply(400, { error: "ongeldig" }); }
+  const images = [].concat(body && body.images || []).filter((u) => typeof u === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(u) && u.length < 5_000_000).slice(0, 3);
+  if (!images.length) return reply(400, { error: "geen-foto" });
+  const model = VISION[body.model] || VISION.scout;
+  let data;
+  try {
+    try { data = await readPhotos(env.AI, model, images); }
+    catch (e) {
+      if (images.length < 2 || e.message === "geen-recept") throw e;
+      // lukt het niet met alle foto's tegelijk, lees ze dan een voor een en voeg samen
+      const parts = [];
+      for (const img of images) { try { parts.push(await readPhotos(env.AI, model, [img])); } catch {} }
+      if (!parts.length) throw e;
+      data = { name: parts[0].name, serves: parts.find((p) => p.serves)?.serves ?? null, minutes: parts.find((p) => p.minutes)?.minutes ?? null,
+        ingredients: parts.flatMap((p) => p.ingredients), steps: parts.flatMap((p) => p.steps), notes: parts.map((p) => p.notes).filter(Boolean).join("\n") };
+    }
+  } catch (e) {
+    return e.message === "geen-recept" ? reply(422, { error: "geen-recept" }) : reply(502, { error: "ai-mislukt" });
+  }
+  const steps = data.steps.map((t, i) => (i + 1) + ". " + convertText(clean(t).replace(/^\d+[.)]\s*/, ""))).filter((t) => !/^\d+\. $/.test(t));
+  return reply(200, {
+    name: clean(data.name).slice(0, 120),
+    serves: parseYield(data.serves),
+    minutes: Number.isFinite(+data.minutes) && +data.minutes > 0 && +data.minutes < 4320 ? Math.round(+data.minutes) : null,
+    ingredients: data.ingredients.map((x) => convertText(clean(x))).filter(Boolean).slice(0, 100),
+    steps: steps.join("\n\n").slice(0, 20000),
+    notes: clean(data.notes || "").slice(0, 1000),
+    url: "", lang: "nl", translated: false, source: "foto", model,
+  });
+}
+async function readPhotos(ai, model, images) {
+  const out = await ai.run(model, {
+    messages: [{ role: "user", content: [{ type: "text", text: PHOTO_PROMPT }, ...images.map((url) => ({ type: "image_url", image_url: { url } }))] }],
+    max_tokens: 3000, temperature: 0.1,
+  });
+  let txt = out && out.response, d = typeof txt === "object" && txt ? txt : null;
+  if (!d) {
+    txt = String(txt || "");
+    const a = txt.indexOf("{"), b = txt.lastIndexOf("}");
+    if (a < 0 || b <= a) throw new Error("geen json");
+    d = JSON.parse(txt.slice(a, b + 1));
+  }
+  if (d.error === "geen-recept") throw new Error("geen-recept");
+  const ing = [].concat(d.ingredients || []).map((x) => typeof x === "string" ? x : x && (x.text || x.name) || "").filter(Boolean);
+  const st = [].concat(d.steps || []).map((x) => typeof x === "string" ? x : x && (x.text || "") || "").filter(Boolean);
+  if (!ing.length && !st.length) throw new Error("geen-recept");
+  return { name: String(d.name || ""), serves: d.serves ?? null, minutes: d.minutes ?? null, ingredients: ing, steps: st, notes: String(d.notes || "") };
+}

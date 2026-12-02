@@ -179,6 +179,8 @@ a.chip:hover{text-decoration:underline}
 .linkrow{display:flex;gap:8px}
 .linkrow input{flex:1;min-width:0}
 .linkrow .btn2{min-height:44px;padding:0 14px}
+.photobtn{align-self:flex-start;min-height:42px;padding:0 14px;font-size:15px}
+.photobtn span{display:grid}
 .linkbtn{color:var(--accent);font-weight:600;min-height:40px}
 .mic{flex:none;width:46px;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--accent);display:grid;place-items:center}
 .mic:hover{border-color:var(--accent)}
@@ -324,8 +326,10 @@ a.chip:hover{text-decoration:underline}
 <dialog id="dlg-recipe">
   <form id="recipe-form" method="dialog" autocomplete="off">
     <h3 id="r-heading">Nieuw recept</h3>
-    <div class="f" id="r-link-row">Recept van een link
+    <div class="f" id="r-link-row">Recept van een link of foto
       <div class="linkrow"><input id="r-link" type="url" inputmode="url" placeholder="Plak een link naar een recept" aria-label="Link naar een recept"><button class="btn2" id="r-fetch" type="button">Ophalen</button></div>
+      <button class="btn2 photobtn" id="r-photo" type="button"><span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span>Van een foto</button>
+      <input id="r-photo-input" type="file" accept="image/*" multiple hidden>
       <span class="hint" id="r-link-msg" role="status"></span>
     </div>
     <label class="f" for="r-name">Naam<input id="r-name" type="text" required maxlength="120"></label>
@@ -954,15 +958,9 @@ function fetchRecipe(){
       if(j.error==="ophalen-mislukt"&&j.status)msg+=" De site gaf code "+j.status+(j.status===403||j.status===429?": deze site blokkeert het automatisch ophalen.":".");
       linkMsg(msg+" Vul het recept zelf in.",true);return;
     }
-    if(!$("r-name").value.trim()&&j.name)$("r-name").value=String(j.name).slice(0,120);
-    if(j.serves)$("r-serves").value=j.serves;
-    if(j.minutes)$("r-min").value=j.minutes;
-    var ing=(j.ingredients||[]).map(function(l){return RL.normalizeLine(String(l))});
-    if(ing.length)$("r-ing").value=ing.join("\n");
-    if(j.steps)$("r-steps").value=String(j.steps);
-    if(j.notes&&!$("r-notes").value.trim())$("r-notes").value=String(j.notes);
+    var f=fillImported(j);
     $("r-url").value=safeUrl(j.url)||safeUrl(link);
-    var nSteps=String(j.steps||"").split(/\n\n/).filter(function(t){return /^\d+\. /.test(t)}).length;
+    var ing=f.ing,nSteps=f.nSteps;
     var LANG={en:"het Engels",de:"het Duits",fr:"het Frans",es:"het Spaans",it:"het Italiaans",pt:"het Portugees"};
     var extra=j.translated?" Automatisch vertaald uit "+(LANG[j.lang]||"een andere taal")+" en omgerekend naar gram en °C; kijk het extra goed na."
       :j.translateFailed?" Vertalen lukte deze keer niet, dus het staat er in de oorspronkelijke taal.":"";
@@ -972,6 +970,49 @@ function fetchRecipe(){
     linkMsg("Ophalen lukte niet. Controleer je verbinding en probeer het opnieuw.",true);
   }).then(function(){clearTimeout(timer);btn.disabled=false;btn.textContent="Ophalen"});
 }
+function fillImported(j){
+  if(!$("r-name").value.trim()&&j.name)$("r-name").value=String(j.name).slice(0,120);
+  if(j.serves)$("r-serves").value=j.serves;
+  if(j.minutes)$("r-min").value=j.minutes;
+  var ing=(j.ingredients||[]).map(function(l){return RL.normalizeLine(String(l))});
+  if(ing.length)$("r-ing").value=ing.join("\n");
+  if(j.steps)$("r-steps").value=String(j.steps);
+  if(j.notes&&!$("r-notes").value.trim())$("r-notes").value=String(j.notes);
+  return{ing:ing,nSteps:String(j.steps||"").split(/\n\n/).filter(function(t){return /^\d+\. /.test(t)}).length};
+}
+/* recept van een foto */
+function shrinkPhoto(file){
+  var open=typeof createImageBitmap==="function"
+    ?createImageBitmap(file,{imageOrientation:"from-image"}).catch(function(){return createImageBitmap(file)})
+    :new Promise(function(ok,fail){var img=new Image();img.onload=function(){ok(img)};img.onerror=fail;img.src=URL.createObjectURL(file)});
+  return open.then(function(bmp){
+    var w=bmp.width,hh=bmp.height,k=Math.min(1,1600/Math.max(w,hh)),c=document.createElement("canvas");
+    c.width=Math.round(w*k);c.height=Math.round(hh*k);
+    c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);
+    if(bmp.close)bmp.close();
+    return c.toDataURL("image/jpeg",0.82);
+  });
+}
+var PHOTO_ERR={"geen-recept":"Op de foto staat geen recept dat de app kan lezen. Probeer een scherpe foto, recht van boven, met het hele recept erop.","ai-mislukt":"Het lezen lukte nu niet; misschien is het gratis dagtegoed op. Probeer het later nog eens.","te-groot":"De foto's zijn te groot. Probeer er minder tegelijk.","geen-foto":"Deze foto kan de app niet openen. Kies een JPG- of PNG-foto."};
+function readPhotos(files){
+  if(!IMPORT_URL){linkMsg("Lezen van een foto is nog niet ingesteld.",true);return}
+  var btns=[$("r-photo"),$("r-fetch")];btns.forEach(function(b){b.disabled=true});$("r-photo").textContent="Bezig…";
+  linkMsg((files.length>1?files.length+" foto's":"Foto")+" lezen… dit duurt meestal 10 tot 30 seconden.");
+  var ctl=typeof AbortController!=="undefined"?new AbortController():null,timer=setTimeout(function(){if(ctl)ctl.abort()},90000);
+  Promise.all(files.map(shrinkPhoto)).then(function(imgs){
+    return fetch(IMPORT_URL+"foto",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({images:imgs,model:"scout"}),signal:ctl?ctl.signal:undefined}).then(function(res){
+      return res.json().catch(function(){return{error:"ai-mislukt"}}).then(function(j){return{ok:res.ok,j:j}});
+    },function(){return{ok:false,j:{error:"netwerk"}}});
+  },function(){return{ok:false,j:{error:"geen-foto"}}}).then(function(x){
+    var j=x.j||{};
+    if(!x.ok||j.error){linkMsg((j.error==="netwerk"?"Versturen lukte niet. Controleer je verbinding en probeer het opnieuw.":PHOTO_ERR[j.error]||"Lezen lukte niet. Probeer het opnieuw.")+(j.error==="netwerk"?"":" Of vul het recept zelf in."),true);return}
+    var f=fillImported(j);
+    linkMsg("Gelezen van de foto: "+f.ing.length+" ingrediënten"+(f.nSteps?" en "+f.nSteps+" stappen":"")+(j.serves?", voor "+j.serves+" personen":"")+". Kijk het goed na, vooral de hoeveelheden.");
+  }).then(function(){clearTimeout(timer);btns.forEach(function(b){b.disabled=false});$("r-photo").textContent="";$("r-photo").appendChild(h("span",{html:CAMERA}));$("r-photo").appendChild(document.createTextNode("Van een foto"))});
+}
+var CAMERA='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+$("r-photo").addEventListener("click",function(){$("r-photo-input").value="";$("r-photo-input").click()});
+$("r-photo-input").addEventListener("change",function(){var fs=[].slice.call(this.files||[],0,3);if(fs.length)readPhotos(fs)});
 $("r-fetch").addEventListener("click",fetchRecipe);
 $("r-link").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();fetchRecipe()}});
 $("r-link").addEventListener("paste",function(){setTimeout(function(){if(firstLink($("r-link").value))fetchRecipe()},0)});
