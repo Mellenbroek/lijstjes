@@ -179,8 +179,25 @@ a.chip:hover{text-decoration:underline}
 .linkrow{display:flex;gap:8px}
 .linkrow input{flex:1;min-width:0}
 .linkrow .btn2{min-height:44px;padding:0 14px}
-.photobtn{align-self:flex-start;min-height:42px;padding:0 14px;font-size:15px}
+.photorow{display:flex;gap:8px;flex-wrap:wrap}
+.ractions .btn2 svg{flex:none}
+.sharebtn{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:10px 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);text-align:left}
+.sharebtn:hover{border-color:var(--accent);background:var(--accent-soft)}
+.sharebtn:disabled{opacity:.55}
+.sharebtn .ic{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:var(--accent-soft);color:var(--accent);flex:none}
+.sharebtn .tx{display:flex;flex-direction:column;gap:2px}
+.sharebtn b{font-size:16px}
+.sharebtn small{color:var(--muted);font-size:13.5px}
+#sh-msg:empty{display:none}
+.photobtn{min-height:42px;padding:0 14px;font-size:15px}
 .photobtn span{display:grid}
+.photobtn:disabled{opacity:.45}
+.shots{display:flex;flex-direction:column;gap:8px}
+.thumbs{display:flex;gap:8px}
+.thumb{position:relative;width:72px;height:96px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--bg)}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb button{position:absolute;top:3px;right:3px;width:26px;height:26px;border-radius:50%;background:rgba(20,30,45,.75);color:#fff;font-size:17px;line-height:1;display:grid;place-items:center}
+.shots .primary{align-self:flex-start}
 .linkbtn{color:var(--accent);font-weight:600;min-height:40px}
 .mic{flex:none;width:46px;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--accent);display:grid;place-items:center}
 .mic:hover{border-color:var(--accent)}
@@ -328,8 +345,13 @@ a.chip:hover{text-decoration:underline}
     <h3 id="r-heading">Nieuw recept</h3>
     <div class="f" id="r-link-row">Recept van een link of foto
       <div class="linkrow"><input id="r-link" type="url" inputmode="url" placeholder="Plak een link naar een recept" aria-label="Link naar een recept"><button class="btn2" id="r-fetch" type="button">Ophalen</button></div>
-      <button class="btn2 photobtn" id="r-photo" type="button"><span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span>Van een foto</button>
-      <input id="r-photo-input" type="file" accept="image/*" multiple hidden>
+      <div class="photorow">
+        <button class="btn2 photobtn" id="r-cam" type="button"><span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span><span id="r-cam-label">Foto maken</span></button>
+        <button class="btn2 photobtn" id="r-gal" type="button"><span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg></span>Uit galerij</button>
+      </div>
+      <input id="r-cam-input" type="file" accept="image/*" capture="environment" hidden>
+      <input id="r-gal-input" type="file" accept="image/*" multiple hidden>
+      <div class="shots" id="r-shots" hidden></div>
       <span class="hint" id="r-link-msg" role="status"></span>
     </div>
     <label class="f" for="r-name">Naam<input id="r-name" type="text" required maxlength="120"></label>
@@ -383,6 +405,20 @@ a.chip:hover{text-decoration:underline}
       <span class="sp"></span>
       <button class="plain" id="s-cancel" type="button">Annuleren</button>
       <button class="primary" id="s-go" type="submit">Zet op lijst</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlg-share">
+  <form id="share-form" method="dialog">
+    <h3>Recept delen</h3>
+    <p class="small" id="sh-sub"></p>
+    <button class="sharebtn" id="sh-pdf" type="button"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5M8.5 13h7M8.5 16.5h5"/></svg></span><span class="tx"><b>Als PDF</b><small>Netjes opgemaakt, ook om te printen</small></span></button>
+    <button class="sharebtn" id="sh-text" type="button"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 4v-4h0A1.5 1.5 0 0 1 4 14.5z"/><path d="M8 8.5h8M8 11.5h5"/></svg></span><span class="tx"><b id="sh-text-label">Als tekst</b><small>Voor WhatsApp, een mail of een berichtje</small></span></button>
+    <p class="small" id="sh-msg" role="status"></p>
+    <div class="actions">
+      <span class="sp"></span>
+      <button class="plain" id="sh-cancel" type="button">Sluiten</button>
     </div>
   </form>
 </dialog>
@@ -917,6 +953,7 @@ function renderRecipe(c,r){
   if(hasIngredients(r))acts.appendChild(h("button",{class:"primary",type:"button",text:"Op boodschappenlijst",onclick:function(){openShopRecipe(r)}}));
   acts.appendChild(h("button",{class:"btn2",type:"button",text:"In weekmenu",onclick:function(){openMeal(null,{recipeId:r.id})}}));
   acts.appendChild(h("button",{class:"btn2",type:"button",text:"Bewerken",onclick:function(){openRecipe(r)}}));
+  if(hasContent(r))acts.appendChild(h("button",{class:"btn2",type:"button",html:SHARE_ICON+"Delen",onclick:function(){openShare(r)}}));
   c.appendChild(acts);
   if(!hasContent(r))c.appendChild(h("p",{class:"empty",text:"Dit is nog een idee zonder recept. Tik op Bewerken om ingrediënten en bereiding toe te voegen."}));
   if(hasIngredients(r)){
@@ -933,6 +970,135 @@ function renderRecipe(c,r){
   var t=todayStr(),planned=S.meals.filter(function(m){return m.recipeId===r.id&&m.date>=t}).sort(function(a,b){return a.date<b.date?-1:1});
   if(planned.length)c.appendChild(mealSection("Op het menu",planned,true));
 }
+
+/* recept delen: als PDF of als tekst, met de hoeveelheden zoals je ze nu ziet */
+var SHARE_ICON='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/></svg>';
+function shareData(r){
+  var base=r.serves||null,target=base?(S.viewServes[r.id]||defServes()):null,f=base&&target?target/base:1;
+  var meta=[];
+  if(target)meta.push("Voor "+target+(target===1?" persoon":" personen"));
+  if(r.minutes)meta.push(r.minutes+" minuten");
+  return {name:String(r.name||"Recept").trim()||"Recept",meta:meta.join(" · "),
+    note:base&&target!==base?"Hoeveelheden omgerekend; het originele recept is voor "+base+" personen.":"",
+    ing:(r.ingredients||[]).map(function(line){return RL.lineOf(RL.scaleIng(RL.parseIng(line),f))}).filter(Boolean),
+    steps:String(r.steps||"").trim(),notes:String(r.notes||"").trim(),url:safeUrl(r.url)};
+}
+function shareText(d){
+  var t=[d.name];if(d.meta)t.push(d.meta);
+  if(d.ing.length){t.push("","INGREDIËNTEN");d.ing.forEach(function(x){t.push("- "+x)})}
+  if(d.steps)t.push("","BEREIDING",d.steps);
+  if(d.notes)t.push("","NOTITIES",d.notes);
+  if(d.url)t.push("","Bron: "+d.url);
+  return t.join("\n");
+}
+function fileName(n,ascii){
+  n=pdfSafe(n);if(ascii)n=n.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^\x20-\x7e]/g,"");
+  return(n.replace(/[\\\/:*?"<>|#%]+/g," ").replace(/\s+/g," ").trim().slice(0,80)||"Recept")+".pdf";
+}
+/* de standaardletters van een PDF kennen alleen West-Europese tekens */
+function pdfSafe(t){
+  return String(t||"").replace(/[\u2010-\u2015\u2212]/g,"-").replace(/[\u2018\u2019\u201a\u2032]/g,"'").replace(/[\u201c\u201d\u201e\u2033]/g,'"')
+    .replace(/[\u2022\u25cf\u25aa\u2023]/g,"-").replace(/\u2026/g,"...").replace(/\u2153/g,"1/3").replace(/\u2154/g,"2/3").replace(/\u215b/g,"1/8")
+    .replace(/\u20ac/g,"EUR").replace(/[\u00a0\u2009\u202f]/g," ").replace(/\u00d7/g,"x").replace(/[^\n\x20-\x7e\xa1-\xff]/g,"");
+}
+var pdfLib=null;
+function loadPdfLib(){
+  if(window.jspdf&&window.jspdf.jsPDF)return Promise.resolve(window.jspdf.jsPDF);
+  if(pdfLib)return pdfLib;
+  pdfLib=new Promise(function(ok,bad){
+    var sc=document.createElement("script");sc.src="jspdf.min.js";sc.async=true;
+    sc.onload=function(){window.jspdf&&window.jspdf.jsPDF?ok(window.jspdf.jsPDF):bad(new Error("geen jsPDF"))};
+    sc.onerror=function(){pdfLib=null;sc.remove();bad(new Error("laden mislukt"))};
+    document.head.appendChild(sc);
+  });
+  return pdfLib;
+}
+function makePdf(JsPDF,d){
+  var doc=new JsPDF({unit:"mm",format:"a4"}),W=210,H=297,M=18,X=M,maxW=W-2*M,y=M+4,lh=function(pt){return pt*0.3528*1.35};
+  var accent=[124,77,200],ink=[28,32,38],grey=[110,116,124];
+  doc.setProperties({title:pdfSafe(d.name).trim(),creator:"Lijstjes"});
+  function room(need){if(y+need>H-M-8){doc.addPage();y=M+4}}
+  function para(text,pt,style,color,indent){
+    doc.setFont("helvetica",style||"normal");doc.setFontSize(pt);doc.setTextColor.apply(doc,color||ink);
+    var lines=doc.splitTextToSize(pdfSafe(text),maxW-(indent||0)),step=lh(pt);
+    lines.forEach(function(ln){room(step);doc.text(ln,X+(indent||0),y);y+=step});
+  }
+  function head(t){
+    room(lh(13)*2+6);y+=4;
+    doc.setFont("helvetica","bold");doc.setFontSize(13);doc.setTextColor.apply(doc,accent);doc.text(pdfSafe(t),X,y);
+    y+=2;doc.setDrawColor.apply(doc,accent);doc.setLineWidth(0.4);doc.line(X,y,X+maxW,y);y+=lh(11)+1;
+  }
+  function block(t){String(t).split(/\n/).forEach(function(p){if(!p.trim()){y+=lh(11)*0.5;return}para(p,11);y+=0.8})}
+  para(d.name,22,"bold",ink);y+=1;
+  if(d.meta)para(d.meta,11,"normal",grey);
+  if(d.note)para(d.note,9.5,"italic",grey);
+  if(d.ing.length){
+    head("Ingrediënten");
+    d.ing.forEach(function(x){
+      doc.setFont("helvetica","normal");doc.setFontSize(11);
+      var lines=doc.splitTextToSize(pdfSafe(x),maxW-6),step=lh(11);
+      room(step*lines.length);
+      doc.setFillColor.apply(doc,accent);doc.circle(X+1.4,y-1.3,0.9,"F");doc.setTextColor.apply(doc,ink);
+      lines.forEach(function(ln){doc.text(ln,X+6,y);y+=step});y+=0.6;
+    });
+  }
+  if(d.steps){head("Bereiding");block(d.steps)}
+  if(d.notes){head("Notities");block(d.notes)}
+  if(d.url){
+    y+=3;room(lh(9.5)*2);doc.setFont("helvetica","normal");doc.setFontSize(9.5);doc.setTextColor.apply(doc,grey);
+    var u=pdfSafe(d.url),ul=doc.splitTextToSize("Bron: "+u,maxW);
+    ul.forEach(function(ln,i){doc.textWithLink(ln,X,y,{url:d.url});y+=lh(9.5)});
+  }
+  var n=doc.getNumberOfPages();
+  for(var i=1;i<=n;i++){
+    doc.setPage(i);doc.setFont("helvetica","normal");doc.setFontSize(8.5);doc.setTextColor.apply(doc,grey);
+    doc.text(pdfSafe("Gedeeld uit Lijstjes"),X,H-10);
+    if(n>1)doc.text(i+" / "+n,W-M,H-10,{align:"right"});
+  }
+  return doc;
+}
+function shareMsg(t,bad){var e=$("sh-msg");e.textContent=t||"";e.style.color=bad?"var(--late)":""}
+function download(blob,name){
+  var a=document.createElement("a"),u=URL.createObjectURL(blob);a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(u)},30000);
+}
+function sharePdf(){
+  var d=S.sharing;if(!d)return;
+  var btn=$("sh-pdf");btn.disabled=true;shareMsg("PDF maken…");
+  function done(){btn.disabled=false}
+  function go2(JsPDF){
+    var blob,name=fileName(d.name),dlName=fileName(d.name,true);
+    try{blob=makePdf(JsPDF,d).output("blob")}catch(e){shareMsg("De PDF maken lukte niet. Delen als tekst kan wel.",true);done();return}
+    var file=null;try{file=new File([blob],name,{type:"application/pdf"})}catch(e){}
+    if(file&&navigator.canShare&&navigator.share&&navigator.canShare({files:[file]})){
+      navigator.share({files:[file],title:d.name}).then(function(){$("dlg-share").close()},function(e){
+        if(e&&e.name==="AbortError"){shareMsg("");done();return}
+        download(blob,dlName);shareMsg("Delen ging niet; de PDF is gedownload. Je vindt hem bij Downloads.");done();
+      }).then(done);
+    }else{download(blob,dlName);shareMsg("De PDF is gedownload. Je vindt hem bij Downloads.");done()}
+  }
+  loadPdfLib().then(go2,function(){shareMsg("De PDF maken lukt nu niet. Heb je internet? Delen als tekst kan wel.",true);done()});
+}
+function shareTextNow(){
+  var d=S.sharing;if(!d)return;var text=shareText(d);
+  function copy(){
+    var p=navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(text):Promise.reject();
+    p.then(function(){shareMsg("Gekopieerd. Plak het in WhatsApp, een mail of een berichtje.")},function(){shareMsg("Kopiëren lukte niet op dit toestel.",true)});
+  }
+  if(navigator.share)navigator.share({title:d.name,text:text}).then(function(){$("dlg-share").close()},function(e){if(!e||e.name!=="AbortError")copy()});
+  else copy();
+}
+function openShare(r){
+  S.sharing=shareData(r);
+  $("sh-sub").textContent=S.sharing.name+(S.sharing.meta?" · "+S.sharing.meta:"");
+  $("sh-text-label").textContent=navigator.share?"Als tekst":"Tekst kopiëren";
+  shareMsg("");$("sh-pdf").disabled=false;
+  $("dlg-share").showModal();
+  loadPdfLib().catch(function(){});
+}
+$("sh-pdf").addEventListener("click",sharePdf);
+$("sh-text").addEventListener("click",shareTextNow);
+$("sh-cancel").addEventListener("click",function(){$("dlg-share").close()});
 
 /* recept van een link */
 var IMPORT_URL="https://lijstjes-recepten.jmgellenbroek.workers.dev/";
@@ -994,25 +1160,50 @@ function shrinkPhoto(file){
   });
 }
 var PHOTO_ERR={"geen-recept":"Op de foto staat geen recept dat de app kan lezen. Probeer een scherpe foto, recht van boven, met het hele recept erop.","ai-mislukt":"Het lezen lukte nu niet; misschien is het gratis dagtegoed op. Probeer het later nog eens.","te-groot":"De foto's zijn te groot. Probeer er minder tegelijk.","geen-foto":"Deze foto kan de app niet openen. Kies een JPG- of PNG-foto."};
-function readPhotos(files){
+function readPhotos(imgs){
   if(!IMPORT_URL){linkMsg("Lezen van een foto is nog niet ingesteld.",true);return}
-  var btns=[$("r-photo"),$("r-fetch")];btns.forEach(function(b){b.disabled=true});$("r-photo").textContent="Bezig…";
-  linkMsg((files.length>1?files.length+" foto's":"Foto")+" lezen… dit duurt meestal 10 tot 30 seconden.");
+  var btns=[$("r-cam"),$("r-gal"),$("r-fetch"),$("r-read")];btns.forEach(function(b){b.disabled=true});$("r-read").textContent="Bezig met lezen…";
+  linkMsg((imgs.length>1?imgs.length+" foto's":"De foto")+" wordt gelezen… dit duurt meestal 10 tot 30 seconden.");
   var ctl=typeof AbortController!=="undefined"?new AbortController():null,timer=setTimeout(function(){if(ctl)ctl.abort()},90000);
-  Promise.all(files.map(shrinkPhoto)).then(function(imgs){
+  Promise.resolve(imgs).then(function(imgs){
     return fetch(IMPORT_URL+"foto",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({images:imgs,model:"scout"}),signal:ctl?ctl.signal:undefined}).then(function(res){
       return res.json().catch(function(){return{error:"ai-mislukt"}}).then(function(j){return{ok:res.ok,j:j}});
     },function(){return{ok:false,j:{error:"netwerk"}}});
   },function(){return{ok:false,j:{error:"geen-foto"}}}).then(function(x){
     var j=x.j||{};
     if(!x.ok||j.error){linkMsg((j.error==="netwerk"?"Versturen lukte niet. Controleer je verbinding en probeer het opnieuw.":PHOTO_ERR[j.error]||"Lezen lukte niet. Probeer het opnieuw.")+(j.error==="netwerk"?"":" Of vul het recept zelf in."),true);return}
-    var f=fillImported(j);
+    var f=fillImported(j);S.shots=[];renderShots();
     linkMsg("Gelezen van de foto: "+f.ing.length+" ingrediënten"+(f.nSteps?" en "+f.nSteps+" stappen":"")+(j.serves?", voor "+j.serves+" personen":"")+". Kijk het goed na, vooral de hoeveelheden.");
-  }).then(function(){clearTimeout(timer);btns.forEach(function(b){b.disabled=false});$("r-photo").textContent="";$("r-photo").appendChild(h("span",{html:CAMERA}));$("r-photo").appendChild(document.createTextNode("Van een foto"))});
+  }).then(function(){clearTimeout(timer);btns.forEach(function(b){b.disabled=false});renderShots()});
 }
-var CAMERA='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
-$("r-photo").addEventListener("click",function(){$("r-photo-input").value="";$("r-photo-input").click()});
-$("r-photo-input").addEventListener("change",function(){var fs=[].slice.call(this.files||[],0,3);if(fs.length)readPhotos(fs)});
+/* foto's verzamelen: maken met de camera of kiezen uit de galerij, daarna lezen */
+var MAX_SHOTS=3;
+function renderShots(){
+  var box=$("r-shots"),n=(S.shots||[]).length;box.textContent="";box.hidden=!n;
+  $("r-cam").disabled=$("r-gal").disabled=n>=MAX_SHOTS;
+  $("r-cam-label").textContent=n?"Nog een pagina":"Foto maken";
+  if(!n)return;
+  var strip=h("div",{class:"thumbs"});
+  S.shots.forEach(function(u,i){
+    strip.appendChild(h("div",{class:"thumb"},h("img",{src:u,alt:"Foto "+(i+1)}),
+      h("button",{type:"button","aria-label":"Foto "+(i+1)+" weghalen",text:"×",onclick:function(){S.shots.splice(i,1);renderShots();linkMsg("")}})));
+  });
+  box.appendChild(strip);
+  box.appendChild(h("button",{class:"primary",id:"r-read",type:"button",text:"Recept lezen ("+n+(n===1?" foto)":" foto's)"),onclick:function(){readPhotos(S.shots.slice())}}));
+}
+function addShots(files){
+  files=[].slice.call(files||[],0,MAX_SHOTS-(S.shots||[]).length);if(!files.length)return;
+  linkMsg("Foto verwerken…");
+  Promise.all(files.map(function(f){return shrinkPhoto(f).catch(function(){return null})})).then(function(list){
+    var bad=list.filter(function(x){return !x}).length;
+    S.shots=(S.shots||[]).concat(list.filter(Boolean));renderShots();
+    linkMsg(bad?"Een foto kon niet worden geopend. Kies een JPG- of PNG-foto.":(S.shots.length<MAX_SHOTS?"Staat het recept op meer pagina's? Maak dan eerst nog een foto. Anders: Recept lezen.":"Tik op Recept lezen."),!!bad);
+  });
+}
+$("r-cam").addEventListener("click",function(){$("r-cam-input").value="";$("r-cam-input").click()});
+$("r-gal").addEventListener("click",function(){$("r-gal-input").value="";$("r-gal-input").click()});
+$("r-cam-input").addEventListener("change",function(){addShots(this.files)});
+$("r-gal-input").addEventListener("change",function(){addShots(this.files)});
 $("r-fetch").addEventListener("click",fetchRecipe);
 $("r-link").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();fetchRecipe()}});
 $("r-link").addEventListener("paste",function(){setTimeout(function(){if(firstLink($("r-link").value))fetchRecipe()},0)});
@@ -1021,7 +1212,7 @@ $("r-link").addEventListener("paste",function(){setTimeout(function(){if(firstLi
 function openRecipe(r,name,link){
   S.editingRecipe=r||null;
   $("r-link-row").hidden=!!(r&&hasContent(r));
-  $("r-link").value=link||"";linkMsg("");
+  $("r-link").value=link||"";linkMsg("");S.shots=[];renderShots();
   $("r-heading").textContent=r?"Recept bewerken":"Nieuw recept";
   $("r-name").value=r?String(r.name||""):(name||"");
   $("r-serves").value=r&&r.serves?r.serves:"";
