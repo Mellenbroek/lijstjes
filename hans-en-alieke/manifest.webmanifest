@@ -29,5 +29,20 @@
    "text": "text",
    "url": "url"
   }
- }
+ },
+ "shortcuts": [
+  {
+   "name": "Boodschappen inspreken",
+   "short_name": "Inspreken",
+   "description": "Zeg wat er op de boodschappenlijst moet",
+   "url": "./?spraak=1",
+   "icons": [
+    {
+     "src": "icon-192.png",
+     "sizes": "192x192",
+     "type": "image/png"
+    }
+   ]
+  }
+ ]
 }

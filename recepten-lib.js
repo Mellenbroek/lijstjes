@@ -178,3 +178,34 @@ const STAPLES = ["zout", "peper", "peper en zout", "zout en peper", "olie", "oli
 export function isStaple(p) {
   return STAPLES.indexOf(ingKey(p)) >= 0;
 }
+
+// Ingesproken tekst opsplitsen in losse boodschappen: "melk eieren en 2 pakken yoghurt"
+// wordt ["Melk", "Eieren", "2 pakken yoghurt"]. known(zin) zegt of een woordgroep een bekend product is.
+const NUMWORDS = { twee: 2, drie: 3, vier: 4, vijf: 5, zes: 6, zeven: 7, acht: 8, negen: 9, tien: 10, elf: 11, twaalf: 12 };
+export function splitSpoken(text, known, splitWords) {
+  let t = String(text || "").toLowerCase().replace(/[.!?]+$/g, "").replace(/\s+/g, " ").trim();
+  t = t.replace(/^(?:(?:zet|doe|voeg|graag|ook|nog|even)\s+)+/, "")
+    .replace(/\s+(?:op (?:de|mijn|het) (?:boodschappen)?lijst(?:je)?|erbij|toevoegen|toe|graag)$/, "");
+  t = t.replace(/\b(twee|drie|vier|vijf|zes|zeven|acht|negen|tien|elf|twaalf)\b/g, (w) => String(NUMWORDS[w]));
+  let parts = t.split(/\s*(?:,|;|\ben\b|\bplus\b|\book\b|\bnog\b)\s*/).filter(Boolean);
+  // een nieuw getal begint een nieuw item: "2 pakken melk 3 bananen"
+  parts = parts.flatMap((p) => p.split(/\s+(?=\d)/));
+  const out = [];
+  for (const p of parts) {
+    const words = p.split(" ").filter(Boolean);
+    if (!words.length) continue;
+    if (!splitWords || words.length < 2 || /\d/.test(p)) { out.push(p); continue; }
+    // probeer de woordgroep helemaal op te delen in bekende producten (langste eerst)
+    const segs = [];
+    let i = 0, ok = true;
+    while (i < words.length) {
+      let j = words.length;
+      while (j > i && !known(words.slice(i, j).join(" "))) j--;
+      if (j === i) { ok = false; break; }
+      segs.push(words.slice(i, j).join(" "));
+      i = j;
+    }
+    if (ok && segs.length > 1) out.push(...segs); else out.push(p);
+  }
+  return out.map((s) => s.trim()).filter(Boolean).map((s) => s[0].toUpperCase() + s.slice(1));
+}

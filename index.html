@@ -180,6 +180,12 @@ a.chip:hover{text-decoration:underline}
 .linkrow input{flex:1;min-width:0}
 .linkrow .btn2{min-height:44px;padding:0 14px}
 .linkbtn{color:var(--accent);font-weight:600;min-height:40px}
+.mic{flex:none;width:46px;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--accent);display:grid;place-items:center}
+.mic:hover{border-color:var(--accent)}
+.mic.on{background:var(--late);border-color:var(--late);color:#fff;animation:micpulse 1.2s ease-out infinite}
+.mic.hint{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);animation:micpulse 1.6s ease-out infinite}
+@keyframes micpulse{0%{box-shadow:0 0 0 0 rgba(226,71,76,.45)}100%{box-shadow:0 0 0 14px rgba(226,71,76,0)}}
+@media (prefers-reduced-motion:reduce){.mic.on,.mic.hint{animation:none}}
 .listhead{display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:500;color:var(--muted);margin-bottom:-8px}
 #dlg-shop .actions button,#dlg-meal .actions button,#dlg-recipe .actions button{white-space:nowrap}
 @media (max-width:759px){
@@ -227,6 +233,7 @@ a.chip:hover{text-decoration:underline}
     <div class="add" id="add" hidden>
       <form id="add-form" autocomplete="off">
         <input id="add-input" type="text" placeholder="Toevoegen…" aria-label="Nieuw item" enterkeyhint="done">
+        <button class="mic" id="mic" type="button" aria-label="Inspreken" aria-pressed="false" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
         <button class="primary" type="submit">Voeg toe</button>
       </form>
       <div class="sugg" id="sugg"></div>
@@ -1250,6 +1257,68 @@ function handleShare(){
   var link=S.pendingShare;S.pendingShare=null;
   go("recipes");openRecipe(null,"",link);
 }
+/* ---------- inspreken ---------- */
+var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+var rec=null,listening=false;
+function knownProduct(s){
+  s=String(s||"").toLowerCase().trim();if(!s)return false;
+  if(S.memory[s])return true;
+  for(var i=0;i<S.items.length;i++){var it=S.items[i];if(isShop(it.listId)&&normKey(it.text)===s)return true}
+  for(var c in WORDS){if((" "+WORDS[c]+" ").indexOf(" "+s+" ")>=0)return true}
+  return false;
+}
+function setMic(on){
+  listening=on;var b=$("mic");b.classList.toggle("on",on);if(on)b.classList.remove("hint");
+  b.setAttribute("aria-pressed",on?"true":"false");b.setAttribute("aria-label",on?"Stop met luisteren":"Inspreken");
+  $("add-input").placeholder=on?"Luisteren… zeg bijvoorbeeld ‘melk, eieren en brood’":(isShop(S.cur)?"Wat moet er mee?":"Toevoegen…");
+}
+function addSpoken(text){
+  text=String(text||"").trim();var list=listById(S.cur);if(!text||!list)return;
+  var items=list.kind==="shopping"?RL.splitSpoken(text,knownProduct,true):[text.charAt(0).toUpperCase()+text.slice(1)];
+  var open={};S.items.forEach(function(it){if(it.listId===list.id&&!it.done)open[String(it.text||"").toLowerCase()]=1});
+  var added=[],had=[];
+  items.forEach(function(x){if(open[x.toLowerCase()]){had.push(x);return}open[x.toLowerCase()]=1;added.push(x);addItem(x)});
+  $("add-input").value="";renderSugg();
+  var msg=added.length?(added.length===1?"Toegevoegd: "+added[0]:added.length+" toegevoegd: "+added.join(", ")):"";
+  if(had.length)msg+=(msg?". ":"")+had.join(", ")+(had.length===1?" stond":" stonden")+" er al op";
+  if(msg)toast(msg);
+}
+function startMic(fromShortcut){
+  if(!SR||listening||!listById(S.cur)||!S.db)return;
+  var r=new SR(),finalText="",failed=false;
+  r.lang="nl-NL";r.interimResults=true;r.continuous=false;r.maxAlternatives=1;
+  r.onresult=function(e){
+    var interim="";
+    for(var i=e.resultIndex;i<e.results.length;i++){var x=e.results[i];if(x.isFinal)finalText+=x[0].transcript+" ";else interim+=x[0].transcript}
+    $("add-input").value=(finalText+interim).trim();
+  };
+  r.onerror=function(e){
+    failed=true;
+    if(e.error==="not-allowed"||e.error==="service-not-allowed"){
+      if(fromShortcut)$("mic").classList.add("hint");
+      else toast("De app mag de microfoon niet gebruiken. Sta het toe via het slotje of de app-instellingen.");
+    }
+    else if(e.error==="no-speech")toast("Ik hoorde niets. Tik op de microfoon en probeer het opnieuw.");
+    else if(e.error==="network")toast("Inspreken heeft internet nodig. Probeer het zo opnieuw.");
+    else if(e.error!=="aborted")toast("Inspreken lukte niet. Probeer het opnieuw.");
+  };
+  r.onend=function(){
+    var t=(finalText||(failed?"":$("add-input").value)).trim();
+    rec=null;setMic(false);if(t)addSpoken(t);
+  };
+  rec=r;
+  try{r.start();setMic(true)}catch(err){rec=null;setMic(false);if(fromShortcut)$("mic").classList.add("hint")}
+}
+$("mic").hidden=!SR;
+$("mic").addEventListener("click",function(){if(listening){try{rec&&rec.stop()}catch(e){}}else startMic(false)});
+/* snelkoppeling "Inspreken" onder het app-icoon: ?spraak=1 */
+(function(){try{if(new URLSearchParams(location.search).get("spraak")){S.pendingSpeech=true;history.replaceState(null,"",location.pathname)}}catch(e){}})();
+function handleSpeech(){
+  if(!S.pendingSpeech||!S.db||!S.ready.lists)return;
+  S.pendingSpeech=false;
+  var l=shopLists()[0]||S.lists[0];if(!l)return;
+  go(l.id);setTimeout(function(){startMic(true)},150);
+}
 
 /* ---------- start ---------- */
 route();
@@ -1268,10 +1337,10 @@ function start(db){
   loadTimer=setTimeout(function(){banner("Je lijkt offline. Je ziet de laatst bekende lijstjes; wijzigingen worden verstuurd zodra er weer verbinding is.")},10000);
   db.collection("lists").onSnapshot(function(s){
     S.lists=rows(s).sort(function(a,b){return(a.order||0)-(b.order||0)||String(a.name).localeCompare(String(b.name))});
-    S.ready.lists=true;fresh(s);render();
+    S.ready.lists=true;fresh(s);render();if(typeof handleSpeech==="function")handleSpeech();
   },dead);
   db.collection("items").onSnapshot(function(s){S.items=rows(s);S.ready.items=true;fresh(s);render();renderSugg()},dead);
-  db.collection("recipes").onSnapshot(function(s){S.recipes=rows(s);S.ready.recipes=true;fresh(s);render();handleShare()},dead);
+  db.collection("recipes").onSnapshot(function(s){S.recipes=rows(s);S.ready.recipes=true;fresh(s);render();handleShare();handleSpeech()},dead);
   db.collection("meals").onSnapshot(function(s){S.meals=rows(s);S.ready.meals=true;fresh(s);render()},dead);
   db.collection("memory").onSnapshot(function(s){
     var m={};s.docs.forEach(function(d){var o=d.data();if(o&&o.key)m[o.key]=o});S.memory=m;
